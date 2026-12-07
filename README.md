@@ -1,6 +1,12 @@
 # Fujitsu LIFEBOOK WU2/G resume experiment
 
-An opt-in Linux boot image for the FMVWGU28, board FJNB2E0 C1, BIOS 1.61. On this laptop the kernel resumed from s2idle, but Intel i915 repeatedly failed to train the internal eDP display link. A firmware workaround on related LIFEBOOKs suggested an ACPI conflict. Whether the changed image restores the screen on this laptop still requires a physical test. [Related Fujitsu investigation](https://bbs.archlinux.org/viewtopic.php?pid=2263544#p2263544)
+This repository contains scripts to build and verify a separate Linux boot image for a Fujitsu LIFEBOOK WU2/G whose internal screen stayed black after waking from suspend. The patch overrides one ACPI table during Linux boot. The BIOS stays at version 1.61. [Related Fujitsu investigation](https://bbs.archlinux.org/viewtopic.php?pid=2263544#p2263544)
+
+## What worked on the test laptop
+
+On one FMVWGU28 (board FJNB2E0 C1), four earlier resumes across two kernel versions logged an Intel i915 link-training error on the internal eDP panel. With the patch active on Omarchy kernel 7.3.6-11, the laptop completed three consecutive s2idle suspend/wake cycles without that error. The tester confirmed a usable desktop on the internal panel after the first two cycles. The display outcome for the third cycle is unconfirmed.
+
+The builder checks the exact original ACPI table and boot image by SHA-256. Even another WU2/G can have a different boot image. If either input differs, the builder stops. The result above covers one laptop and kernel configuration.
 
 ## What changes
 
