@@ -1,0 +1,7 @@
+/build/
+__pycache__/
+*.efi
+*.aml
+*.dsl
+*.cpio
+*.initrd
