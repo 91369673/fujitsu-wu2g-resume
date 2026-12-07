@@ -9,10 +9,10 @@ import tempfile
 
 
 def sections(image):
-    listing = subprocess.check_output(["objdump", "-h", image], text=True)
+    listing = subprocess.check_output(["objdump", "-h", image], text=True).splitlines()
     result = {}
     with image.open("rb") as stream:
-        for line in listing.splitlines():
+        for index, line in enumerate(listing):
             match = re.match(r"^\s*\d+\s+(\S+)\s+(\w+)\s+(\w+)\s+\w+\s+(\w+)", line)
             if match:
                 name, size, address, offset = match.groups()
@@ -20,8 +20,18 @@ def sections(image):
                 size = int(size, 16)
                 data = stream.read(size)
                 assert len(data) == size and name not in result
-                result[name] = (int(address, 16), data)
+                result[name] = (int(address, 16), listing[index + 1].strip(), data)
     return result
+
+
+def pe_header(image):
+    listing = subprocess.check_output(["objdump", "-p", image], text=True)
+    fields = {}
+    for name in ("AddressOfEntryPoint", "ImageBase", "SectionAlignment", "SizeOfImage"):
+        match = re.search(rf"^{name}\s+([a-fA-F0-9]+)$", listing, re.M)
+        assert match, f"Missing PE header field: {name}"
+        fields[name] = int(match[1], 16)
+    return fields
 
 
 def disassemble(table, stem, temp, iasl):
@@ -36,10 +46,18 @@ def disassemble(table, stem, temp, iasl):
 def verify(stock_table, stock_image, test_image, iasl):
     old, new = sections(stock_image), sections(test_image)
     assert old.keys() == new.keys() and {".initrd", ".cmdline", ".linux"} <= old.keys()
-    old_addr, original = old.pop(".initrd")
-    new_addr, patched = new.pop(".initrd")
+    old_addr, old_flags, original = old.pop(".initrd")
+    new_addr, new_flags, patched = new.pop(".initrd")
     assert old == new, "A section outside .initrd changed"
+    assert new_flags == old_flags
     assert new_addr == old_addr and len(patched) > len(original) and patched.endswith(original)
+    stock_header, test_header = pe_header(stock_image), pe_header(test_image)
+    stock_header.pop("SizeOfImage")
+    image_size = test_header.pop("SizeOfImage")
+    assert stock_header == test_header, "PE entry point, base address or alignment changed"
+    alignment = test_header["SectionAlignment"]
+    end = new_addr - test_header["ImageBase"] + len(patched)
+    assert image_size == (end + alignment - 1) // alignment * alignment
     prefix = patched[:len(patched) - len(original)]
     assert prefix.startswith(b"070701") and len(prefix) % 512 == 0
     entries = subprocess.check_output(["bsdtar", "-tf", "-"], input=prefix).splitlines()

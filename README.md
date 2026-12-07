@@ -21,6 +21,16 @@ python verify.py build/original.aml build/original.efi build/wu2g-resume-test.ef
 
 The verifier checks every UKI section's contents and address, the original initramfs as an exact suffix, the contents of the prepended archive, the ACPI checksum and a comparison of the entire disassembled table. The matching stock and patched SSDT digests are respectively `ace26b8f01388275d6e18994e6291db22d5b2781037023a4d5cf92ee29524b41` and `1c74feeec92a82c6f7682e4c4126fff01758bdc61d22e20b6aaa9890baaa2253`. [Linux initramfs format](https://www.kernel.org/doc/html/latest/driver-api/early-userspace/buffer-format.html)
 
+## Separate Limine entry
+
+The build only writes the specified local output. To deploy it on the reviewed installation, place that verified image at `/boot/EFI/wu2g-test/resume.efi`. Back up the current `/boot/limine.conf`. Append the stanza below after its final entry, replacing `DIGEST` with the 128 hexadecimal digits from `b2sum` of the installed image. Preserve the existing default, entries and boot arguments. The reviewed stock entry's command line matches the one embedded in the UKI.
+
+```text
+/WU2G resume test
+  protocol: efi
+  path: boot():/EFI/wu2g-test/resume.efi#DIGEST
+```
+
 ## Manual test on this laptop
 
 1. Save open work. Select **WU2G resume test** in Limine for one boot. The entry points to a separate image under `/EFI/wu2g-test/`. This machine uses an unsigned stock image with Secure Boot disabled.
